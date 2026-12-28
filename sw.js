@@ -3,7 +3,7 @@
  * stored on install, so after one visit it opens and runs with no signal.
  * Bump VERSION whenever a file changes so devices pick up the update.
  */
-const VERSION = 'quietroom-v4';
+const VERSION = 'quietroom-v5';
 const FILES = [
   './',
   './index.html',

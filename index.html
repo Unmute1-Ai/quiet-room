@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Quiet Room">
+<!-- Talk room: URL of the deployed talk server's session endpoint (see talk-server/README.md). Empty = voice off. -->
+<meta name="quietroom:talk-server" content="">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -117,7 +119,17 @@ textarea:focus{outline:none;border-color:var(--glow)}
 .bubble.me{justify-self:end;border-bottom-right-radius:6px}
 .bubble.u1{border-bottom-left-radius:6px;font:400 19px/1.45 var(--serif);background:color-mix(in srgb,var(--glow) 18%,transparent)}
 .bubble small{display:block;font:500 12px/1 var(--sans);color:var(--soft);margin-bottom:6px}
-.chip{font:600 12px/1 var(--sans);letter-spacing:.02em;color:var(--s1);background:var(--glow);padding:6px 10px;border-radius:999px}
+[hidden]{display:none!important}
+#t-log{max-height:34svh;overflow-y:auto;scroll-behavior:smooth}
+.voice{width:min(52vw,220px,24svh);aspect-ratio:1;display:grid;place-items:center}
+.vorb{width:70%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffffb0,var(--glow) 38%,color-mix(in srgb,var(--s3) 75%,var(--s2)) 100%);box-shadow:0 0 70px 8px color-mix(in srgb,var(--glow) 40%,transparent);transition:transform .12s linear,opacity .6s;opacity:.7}
+#room-talk[data-state=connecting] .vorb{animation:wait 1.6s var(--ease) infinite alternate}
+#room-talk[data-state=live] .vorb{opacity:1}
+@keyframes wait{to{transform:scale(1.12);opacity:1}}
+.typebar{display:flex;gap:8px;width:100%;padding:6px;border-radius:999px}
+.typebar input{flex:1;min-width:0;background:transparent;border:0;color:var(--ink);font:400 16px/1.4 var(--sans);padding:0 14px}
+.typebar input:focus{outline:none}
+.typebar .go{min-height:42px;padding:10px 20px}
 
 /* People */
 .lines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;text-align:left}
@@ -224,17 +236,23 @@ textarea:focus{outline:none;border-color:var(--glow)}
     <div class="row"><button class="go ghost" type="button" id="g-back">Back</button><button class="go" type="button" id="g-next">Next</button></div>
   </section>
 
-  <section class="room" id="room-talk" aria-labelledby="h-talk">
-    <span class="chip">Coming soon</span>
+  <section class="room" id="room-talk" aria-labelledby="h-talk" data-state="idle">
     <h1 id="h-talk">A voice that <em>listens.</em></h1>
-    <p class="lede">U1Voice will let you talk through a call in your own words, on your own time, and help you find the next step: rest, a teammate, or a peer-support line.</p>
-    <div class="convo glass" aria-label="Example U1Voice conversation">
-      <div class="bubble me"><small>You · 3:12 am</small>Pediatric call tonight. I keep replaying it.</div>
-      <div class="bubble u1"><small>U1Voice</small>That's a heavy one to carry home. Do you want to walk me through it, or just sit with it for a minute first?</div>
-      <div class="bubble me"><small>You</small>Just sit, I think.</div>
-      <div class="bubble u1"><small>U1Voice</small>Okay. I'm here. Breathe in with me for four.</div>
+    <p class="lede">Talk through a call out loud, in your own words. U1Voice listens, talks back like a person, and helps you find the next step.</p>
+    <div class="voice" aria-hidden="true"><div class="vorb" id="vorb"></div></div>
+    <p class="cue" id="t-status" aria-live="polite">Ready when you are.</p>
+    <div class="row">
+      <button class="go" type="button" id="t-start">Start talking</button>
+      <button class="go ghost" type="button" id="t-mute" aria-pressed="false" hidden>Mute mic</button>
+      <button class="go ghost" type="button" id="t-end" hidden>End</button>
     </div>
-    <p class="small">Example conversation. U1Voice is in development: a companion, not a counselor or a crisis service. When it ships, conversations stay on your device.</p>
+    <div class="convo glass" id="t-log" role="log" aria-label="Live captions" hidden></div>
+    <form class="typebar glass" id="t-type" hidden>
+      <label for="t-text" class="sr">Type instead of talking</label>
+      <input id="t-text" autocomplete="off" placeholder="Or type here…" maxlength="1000">
+      <button class="go" type="submit">Send</button>
+    </form>
+    <p class="small">U1Voice is a companion, not a counselor or a crisis service. Your voice goes to OpenAI to make replies; The Quiet Room doesn't record or keep it. Leave out patient names.</p>
     <a class="go ghost" href="#people" style="text-decoration:none">Talk to a real person now</a>
   </section>
 
@@ -290,6 +308,7 @@ textarea:focus{outline:none;border-color:var(--glow)}
     ROOMS.forEach((r) => $('room-' + r).classList.toggle('on', r === id));
     document.querySelectorAll('.dock a').forEach((a) => { if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (id !== 'breathe') stopBreathing();
+    if (id !== 'talk' && talk) endTalk('Ended when you left the room.');
     window.scrollTo(0, 0);
   }
   addEventListener('hashchange', route);
@@ -382,6 +401,124 @@ textarea:focus{outline:none;border-color:var(--glow)}
   $('g-next').addEventListener('click', () => { step = step >= STEPS.length ? 0 : step + 1; renderStep(); });
   $('g-back').addEventListener('click', () => { if (step > 0) { step--; renderStep(); } });
   renderStep();
+
+  // Talk: a live voice conversation with U1Voice over WebRTC (OpenAI Realtime).
+  // The talk server (talk-server/) holds the API key and hands this page a key that expires in minutes.
+  const TALK_SERVER = (document.querySelector('meta[name="quietroom:talk-server"]')?.content || '').trim();
+  const TALK_MAX_MS = 20 * 60 * 1000;
+  let talk = null;
+  const tStatus = (s) => { $('t-status').textContent = s; };
+  function talkUI(state) {
+    $('room-talk').dataset.state = state;
+    $('t-start').hidden = state !== 'idle';
+    $('t-mute').hidden = $('t-end').hidden = state === 'idle';
+    $('t-type').hidden = state !== 'live';
+  }
+  function bubble(who, text, id) {
+    const log = $('t-log'); log.hidden = false;
+    let b = id && log.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if (!b) {
+      b = document.createElement('div'); b.className = 'bubble ' + (who === 'me' ? 'me' : 'u1'); if (id) b.dataset.id = id;
+      const s = document.createElement('small'); s.textContent = who === 'me' ? 'You' : 'U1Voice';
+      b.append(s, document.createElement('span')); log.appendChild(b);
+    }
+    if (text != null) b.lastChild.textContent = text;
+    log.scrollTop = log.scrollHeight;
+    return b;
+  }
+  const TALK_ERRORS = {
+    not_configured: "U1Voice isn't switched on here yet. The people on the next tab can help right now.",
+    rate_limited: "That's a lot of conversations this hour. Try again a little later, or reach a person now.",
+    origin_not_allowed: "This copy of the app isn't allowed to use U1Voice.",
+  };
+  async function startTalk() {
+    if (!TALK_SERVER) { tStatus(TALK_ERRORS.not_configured); return; }
+    if (!navigator.onLine) { tStatus('Talking needs a signal. Breathe, Ground and People all work offline.'); return; }
+    if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) { tStatus("This browser can't do live voice. Try Safari, Chrome or Edge."); return; }
+    const t = talk = { audioEl: new Audio() };
+    t.audioEl.autoplay = true; t.audioEl.setAttribute('playsinline', '');
+    t.audioEl.play().catch(() => {}); // unlock playback inside the tap
+    talkUI('connecting'); tStatus('Connecting…');
+    try {
+      t.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (e) { if (talk === t) endTalk('U1Voice needs the microphone to hear you. Allow it in your browser settings and try again.'); return; }
+    if (talk !== t) return endTalk(null, t);
+    let key;
+    try {
+      const r = await fetch(TALK_SERVER, { method: 'POST' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.key) throw new Error(j.error || 'server');
+      key = j.key;
+    } catch (e) { if (talk === t) endTalk(TALK_ERRORS[e.message] || "Couldn't reach U1Voice just now. Try again, or reach a person now."); return; }
+    if (talk !== t) return endTalk(null, t);
+    try {
+      const pc = t.pc = new RTCPeerConnection();
+      pc.ontrack = (e) => { t.audioEl.srcObject = e.streams[0]; meter(t, e.streams[0]); };
+      pc.addTrack(t.stream.getAudioTracks()[0], t.stream);
+      const dc = t.dc = pc.createDataChannel('oai-events');
+      dc.onmessage = (e) => { try { onTalkEvent(JSON.parse(e.data)); } catch (err) {} };
+      dc.onopen = () => dc.send(JSON.stringify({ type: 'response.create' })); // U1Voice says hello first
+      pc.onconnectionstatechange = () => { if (talk === t && ['failed', 'disconnected', 'closed'].includes(pc.connectionState)) endTalk('The connection dropped. You can start again.'); };
+      const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+      const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', body: offer.sdp, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/sdp' } });
+      if (!r.ok) throw new Error('sdp ' + r.status);
+      const sdp = await r.text();
+      if (talk !== t) return endTalk(null, t);
+      await pc.setRemoteDescription({ type: 'answer', sdp });
+    } catch (e) { if (talk === t) endTalk("Couldn't start the conversation. Try again, or reach a person now."); return; }
+    talkUI('live'); tStatus('Listening. Say whatever you need to.');
+    t.timer = setTimeout(() => endTalk('That was twenty minutes. Take a breath. You can start again any time.'), TALK_MAX_MS);
+  }
+  function onTalkEvent(ev) {
+    switch (ev.type) {
+      case 'input_audio_buffer.speech_started': tStatus('Listening…'); break;
+      case 'input_audio_buffer.committed': bubble('me', '…', ev.item_id); break;
+      case 'conversation.item.input_audio_transcription.completed': bubble('me', (ev.transcript || '').trim() || '(couldn’t catch that)', ev.item_id); break;
+      case 'response.output_audio_transcript.delta': case 'response.audio_transcript.delta': {
+        const b = bubble('u1', null, ev.item_id); b.lastChild.textContent += ev.delta || ''; tStatus('U1Voice is talking'); break; }
+      case 'response.output_audio_transcript.done': case 'response.audio_transcript.done':
+        if (ev.transcript) bubble('u1', ev.transcript, ev.item_id); break;
+      case 'output_audio_buffer.stopped': case 'response.done': if (talk) tStatus('Listening. Take your time.'); break;
+      case 'error': console.warn('U1Voice', ev.error?.message); break;
+    }
+  }
+  function meter(t, stream) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC || reduce) return;
+    try {
+      t.ctx = new AC(); const an = t.ctx.createAnalyser(); an.fftSize = 512; t.ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize), orb = $('vorb');
+      const loop = () => { if (talk !== t) return; an.getByteTimeDomainData(buf); let s = 0; for (const v of buf) s += (v - 128) ** 2;
+        orb.style.transform = `scale(${1 + Math.min(.45, Math.sqrt(s / buf.length) / 40)})`; t.raf = requestAnimationFrame(loop); };
+      loop();
+    } catch (e) {}
+  }
+  function endTalk(msg, t = talk) {
+    if (!t) return;
+    clearTimeout(t.timer); cancelAnimationFrame(t.raf);
+    t.stream?.getTracks().forEach((tr) => tr.stop());
+    try { t.dc?.close(); } catch (e) {} try { t.pc?.close(); } catch (e) {} try { t.ctx?.close(); } catch (e) {}
+    t.audioEl.srcObject = null;
+    if (talk === t) {
+      talk = null; talkUI('idle'); $('vorb').style.transform = '';
+      $('t-mute').setAttribute('aria-pressed', 'false'); $('t-mute').textContent = 'Mute mic';
+      if (msg !== null) tStatus(msg || 'Ended. Take care of yourself tonight.');
+    }
+  }
+  $('t-start').addEventListener('click', startTalk);
+  $('t-end').addEventListener('click', () => endTalk());
+  $('t-mute').addEventListener('click', () => {
+    const tr = talk?.stream?.getAudioTracks()[0]; if (!tr) return;
+    tr.enabled = !tr.enabled; $('t-mute').setAttribute('aria-pressed', String(!tr.enabled));
+    $('t-mute').textContent = tr.enabled ? 'Mute mic' : 'Unmute mic'; tStatus(tr.enabled ? 'Listening.' : 'Mic muted. U1Voice can’t hear you.');
+  });
+  $('t-type').addEventListener('submit', (e) => {
+    e.preventDefault(); const text = $('t-text').value.trim();
+    if (!text || talk?.dc?.readyState !== 'open') return;
+    talk.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } }));
+    talk.dc.send(JSON.stringify({ type: 'response.create' }));
+    bubble('me', text); $('t-text').value = '';
+  });
+  addEventListener('pagehide', () => endTalk(null));
 
   // Install: the browser's own prompt where offered; step-by-step help on iPhone and iPad.
   let deferred = null;
