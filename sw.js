@@ -3,7 +3,7 @@
  * stored on install, so after one visit it opens and runs with no signal.
  * Bump VERSION whenever a file changes so devices pick up the update.
  */
-const VERSION = 'quietroom-v5';
+const VERSION = 'quietroom-v6';
 const FILES = [
   './',
   './index.html',
@@ -30,6 +30,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // Background videos stream straight from the network (range requests); offline, the app shows its drawn scenes.
+  if (new URL(req.url).pathname.endsWith('.mp4')) return;
   if (req.mode === 'navigate') {
     // Fresh copy when online, the cached app when not.
     event.respondWith(

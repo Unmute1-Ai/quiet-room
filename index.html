@@ -55,6 +55,13 @@ html[data-scene=dusk] .land .dusk,html[data-scene=ocean] .land .ocean,html[data-
 .f1{fill:var(--l1);transition:fill 2.4s}.f2{fill:var(--l2);transition:fill 2.4s}.f3{fill:var(--l3);transition:fill 2.4s}
 .wave{animation:roll 22s linear infinite}.wave.b{animation-duration:30s;animation-direction:reverse}.wave.c{animation-duration:16s}
 @keyframes roll{to{transform:translateX(-1440px)}}
+/* Real footage over the drawn scene. Shown only once it is actually playing (or, with reduced motion, as a still);
+   offline or on failure the drawn landscape stays. A scene-coloured scrim keeps text readable. */
+.film{position:fixed;inset:0;z-index:-1;opacity:0;transition:opacity 1.6s var(--ease);pointer-events:none;background:var(--s1)}
+.film video,.film img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.film::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--s1) 70%,transparent) 0%,color-mix(in srgb,var(--s1) 38%,transparent) 45%,color-mix(in srgb,var(--s1) 78%,transparent) 100%)}
+.film.on{opacity:1}
+html.film-on .dots,html.film-on .land{opacity:0!important;transition:opacity 1.6s}
 
 /* Top bar */
 .top{position:fixed;top:0;left:0;right:0;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left))}
@@ -172,6 +179,7 @@ textarea:focus{outline:none;border-color:var(--glow)}
 <div class="sky" aria-hidden="true"></div>
 <div class="dots" id="stars" aria-hidden="true"></div>
 <div class="dots" id="flies" aria-hidden="true"></div>
+<div class="film" id="film" aria-hidden="true"><img id="film-still" alt="" hidden><video id="film-video" muted loop playsinline preload="auto" disablepictureinpicture></video></div>
 <div class="land" aria-hidden="true">
   <svg viewBox="0 0 1440 300" preserveAspectRatio="none">
     <g class="dusk">
@@ -339,9 +347,25 @@ textarea:focus{outline:none;border-color:var(--glow)}
 
   // Place picker, remembered on this device.
   const THEME = { dusk: '#1e1733', ocean: '#081d2c', forest: '#0f1913' };
+  // Real-life footage per place (free Pexels clips, see README). Streams when online; never blocks the app.
+  const film = $('film'), video = $('film-video'), still = $('film-still');
+  const saveData = navigator.connection?.saveData;
+  const showFilm = (on) => { film.classList.toggle('on', on); root.classList.toggle('film-on', on); };
+  video.addEventListener('playing', () => showFilm(true));
+  video.addEventListener('error', () => showFilm(false));
+  still.addEventListener('load', () => { if (reduce || saveData) showFilm(true); });
+  still.addEventListener('error', () => showFilm(false));
+  function setFilm(s) {
+    showFilm(false);
+    if (reduce || saveData) { still.hidden = false; still.src = `media/${s}.jpg`; return; } // a still photo, no motion
+    video.poster = `media/${s}.jpg`; video.src = `media/${s}.mp4`;
+    video.play().catch(() => {}); // autoplay is muted, so browsers allow it; if refused, the drawn scene stays
+  }
+  document.addEventListener('visibilitychange', () => { if (!video.src) return; document.hidden ? video.pause() : video.play().catch(() => {}); });
+
   const setScene = (s) => {
     root.dataset.scene = s; document.querySelectorAll('.pill[data-scene]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scene === s)));
-    document.querySelector('meta[name=theme-color]').setAttribute('content', THEME[s]); store.set('quietroom.scene', s); if (audio) audio.scene(s);
+    document.querySelector('meta[name=theme-color]').setAttribute('content', THEME[s]); store.set('quietroom.scene', s); if (audio) audio.scene(s); setFilm(s);
   };
   document.querySelectorAll('.pill[data-scene]').forEach((b) => b.addEventListener('click', () => setScene(b.dataset.scene)));
   const saved = store.get('quietroom.scene'); setScene(THEME[saved] ? saved : 'dusk');

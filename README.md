@@ -23,3 +23,11 @@ No accounts, no tracking. Breathe, Set it down, Ground and People make no networ
 
 ## Updating
 Change a file, then bump `VERSION` in `sw.js` so installed copies pick up the update.
+
+## Background footage
+Real looping video for each place, from Pexels (free to use under the Pexels License, no attribution required; credited here anyway):
+- Dusk: "Serene Sunset Over Forested Hills" by Major &Wang — https://www.pexels.com/video/39640318/
+- Ocean: "Serene Ocean Waves at Dusk" by Kelly — https://www.pexels.com/video/38045813/
+- Forest: "Misty Pine Forest in Tranquil Morning Fog" by Julien Goettelmann — https://www.pexels.com/video/32313069/
+
+They're cut to seamless 720p loops in `media/` (about 3.7 MB together). They stream when online and aren't stored for offline use; offline, with Data Saver, or if a video can't play, the drawn landscapes show instead. With reduced motion, a still photo of the place is shown.
