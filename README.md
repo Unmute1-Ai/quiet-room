@@ -2,6 +2,42 @@
 
 A quiet place for first responders after hard calls: breathe, set it down, ground yourself, and reach real people. Works fully offline once installed.
 
+## Visual walkthrough
+
+![Breathe room, the first screen, in the Dusk scene](docs/walkthrough/01-breathe.jpg)
+
+The first screen: the Breathe room over the Dusk footage, with the place picker (Dusk, Ocean, Forest, sound) at the top and the room dock at the bottom.
+
+![Breathing in progress in the Ocean scene with the Long exhale pattern](docs/walkthrough/02-breathing.jpg)
+
+Breathing in progress: Ocean scene, Long exhale pattern, the orb swelling on "Breathe in" while the ring fills and the seconds count down.
+
+![Set it down room with a thought typed in, Forest scene](docs/walkthrough/03-set-it-down.jpg)
+
+Set it down: write what is sitting with you (sample text typed for this walkthrough). Nothing is saved.
+
+![Set it down after tapping Let it go](docs/walkthrough/04-let-it-go.png)
+
+After tapping Let it go, the words drift away and the room says "It's gone. You don't have to hold it right now."
+
+![Ground room showing "4 things you can touch"](docs/walkthrough/05-ground.jpg)
+
+Ground: the 5-4-3-2-1 exercise, here on step two ("4 things you can touch"), with Back and Next.
+
+![Talk room showing that U1Voice is not switched on](docs/walkthrough/06-talk.jpg)
+
+Talk: tapping Start talking with no talk server configured shows "U1Voice isn't switched on here yet". Live voice needs `talk-server/` and an OpenAI key, which were not used for these screenshots.
+
+![People room with 988, Safe Call Now and agency peer support](docs/walkthrough/07-people.png)
+
+People: 988, Safe Call Now and your agency's peer team or EAP, plus the 911 reminder and "Why this room exists".
+
+![Breathe room on a phone-sized screen in the Ocean scene](docs/walkthrough/08-mobile-breathe.png)
+
+On a phone (390x844): the same Breathe room, with the picker and dock sized for touch.
+
+Captured 2026-12-28 from a local copy served with `python -m http.server 5200`, driven by headless Microsoft Edge (Playwright) at 1280x800 and 390x844, with the real background footage playing.
+
 ## Put it online (any static host)
 Upload every file in this folder, keeping the `icons/` folder, to any HTTPS static host (GitHub Pages, Netlify, Vercel, Cloudflare Pages, S3). No build step.
 
